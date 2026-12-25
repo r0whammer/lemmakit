@@ -132,6 +132,97 @@ uses order lemmas. Inspect `sample/ledger.json` for the elaborated statement
 and axioms. The alternate workspace in `sample/alternate` proves a lower
 bound via maximum, with a different module, namespace and source path.
 
+## Adopt a rule library in a workspace
+
+Start in the pinned quickstart shell with the CLI installed and the sample
+Lake dependencies cached. The following disposable Git repository stands
+in for an existing Cargo workspace with an application and one flat rule
+library. In a real workspace keep your existing manifest, members and lockfile.
+Only the selected library is covered.
+
+```sh
+kit=$PWD
+mkdir -p "$HOME/tmp"
+cd "$(mktemp -d "$HOME/tmp/lemmakit.XXXXXX")"
+git init -q
+printf '[workspace]\nmembers = ["app", "rules"]\nresolver = "3"\n' > Cargo.toml
+mkdir -p app/src rules/src verification/.lake
+printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2024"\n' > app/Cargo.toml
+echo 'fn main() {}' > app/src/main.rs
+printf '[package]\nname = "byte-rules"\nversion = "0.1.0"\nedition = "2024"\n' > rules/Cargo.toml
+echo 'pub fn echo(n: u8) -> u8 { n }' > rules/src/lib.rs
+cargo generate-lockfile
+cp "$kit"/sample/proofs/{lakefile.toml,lake-manifest.json,lean-toolchain} verification/
+ln -s "$kit/sample/proofs/.lake/packages" verification/.lake/packages
+```
+
+The symlink reuses the local cache for this exercise. For an independent
+checkout omit the symlink and run `(cd verification && lake exe cache get)`.
+Keep the Lake configuration and locks in Git and ignore build directories.
+Put the inventory beside the rules manifest so the ledger lives there too.
+The package name uses a hyphen and the Rust library symbol uses an underscore.
+
+```sh
+cat > rules/check.json <<'JSON'
+{
+  "manifest": "Cargo.toml", "package": "byte-rules", "lake": "../verification",
+  "module": "Bounds", "model": "Bounds.Code", "namespace": "Bytes",
+  "coverage": "complete", "assumptions": {},
+  "properties": [{
+    "id": "byte.echo", "production": "byte_rules::echo",
+    "precondition": "Every byte", "assumptions": [], "theorem": "Bytes.echo_eq"
+  }]
+}
+JSON
+lemmakit validate rules/check.json
+lemmakit model rules/check.json --write
+cat > verification/Bounds.lean <<'LEAN'
+import Bounds.Code.Funs
+
+open Aeneas Aeneas.Std Result
+
+theorem Bytes.echo_eq (n : U8) : Bytes.echo n = ok n := by
+  rfl
+LEAN
+lemmakit audit rules/check.json
+```
+
+Check that the statement requires success with the input byte. Inspect the
+generated code and axiom dependencies before saving the initial evidence.
+
+```sh
+lemmakit ledger rules/check.json --write
+printf '/target/\n/verification/.lake/\n' > .gitignore
+git add .gitignore Cargo.toml Cargo.lock app rules verification
+git commit -qm 'Record the original byte rule'
+base=$(git rev-parse HEAD)
+lemmakit compare rules/check.json "$base"
+```
+
+In CI use a trusted, fetched target commit supplied by the hosting service.
+The local commit above is only a demonstration. Try both failures in this
+disposable workspace. First change the implementation and leave the model
+alone. Expect exit 1 naming a stale generated file, then restore the rule.
+
+```sh
+echo 'pub fn echo(_n: u8) -> u8 { 0 }' > rules/src/lib.rs
+lemmakit model rules/check.json || test "$?" -eq 1
+git restore -- rules/src/lib.rs
+```
+
+Now replace the conclusion with a reflexive equality. It still mentions
+the function and Lean accepts it, but it promises nothing about the result.
+Regenerate the disposable ledger and inspect the old and new statements.
+Expect exit 3 even with a fresh ledger. Restore both files to recover.
+
+```sh
+sed -i 's/ = ok n :=/ = Bytes.echo n :=/' verification/Bounds.lean
+lemmakit ledger rules/check.json --write
+lemmakit compare rules/check.json "$base" --json || test "$?" -eq 3
+git restore -- verification/Bounds.lean rules/ledger.json
+lemmakit compare rules/check.json "$base"
+```
+
 ## Library reference
 
 [Project::open] validates a consumer offline. [Project::model] checks freshness,
@@ -211,7 +302,7 @@ not binary identity.
 
 ## CLI reference
 
-`lemmakit COMMAND CONFIG [--write | BASE]` runs from any directory with
+`lemmakit COMMAND CONFIG [--write | BASE [--json]]` runs from any directory with
 the project tools on PATH. Errors go to stderr. Successful checks may be silent.
 
 | Command | Effect |
@@ -288,6 +379,29 @@ A PR-edited file cannot grant consent. Comparison never consumes waivers and
 continues to return 3 after review. Keep the replay check mandatory and handle
 intentional differences through a separately protected review process.
 
+### Comparison output
+
+By default `lemmakit compare CONFIG BASE` writes differences to stderr with
+the property ID and old and new values for each changed field. Use
+`lemmakit compare CONFIG BASE --json` for a JSON array on stdout. Exit 0
+prints `[]`, exit 3 prints the differences. Treat exits 1 and 2 as errors
+without a report. A missing base or stale ledger cannot establish a match.
+
+Each [Difference] contains `property_id`, `old` and `new`. Property entries
+give both complete snapshots (`property`, generated `definition` and compiled
+`theorem`). A missing side is null for an addition or removal. A tracked gap
+has a null theorem inside its snapshot. A null ID marks project changes.
+Only changed fields appear there, with `properties` denoting ordered IDs,
+`assumptions` the register and `proof_sha256` and `model_sha256` the digests.
+For example, a proof edit alone produces a report like this (digests abbreviated).
+
+```json
+[{"property_id":null,"old":{"proof_sha256":"abc…"},"new":{"proof_sha256":"def…"}}]
+```
+
+Use [Project::compare_report] for verified comparisons or [Ledger::differences]
+for saved evidence without replay.
+
 ## CI recipes
 
 Run `cargo test --locked` and `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`,
@@ -311,6 +425,16 @@ validation, the Rust tests and proof replay. After approval, the workflow
 publishes to crates.io and creates a GitHub Release with the changelog
 entry, source package and SHA-256 checksum. See the
 [maintainer guide](https://github.com/r0whammer/lemmakit/blob/main/CONTRIBUTING.md#releasing-lemmakit).
+
+## Migration from 0.1.0
+
+Keep the original inventory, committed ledger, generated files and pinned
+proof environment. No schema conversion or regeneration is required. Install
+the development CLI from source as in the quickstart, run `validate`, then
+replay `ledger` and compare against the trusted pre-upgrade SHA. Investigate
+any difference before writing files. Existing commands and exit codes still
+work. Switch scripts parsing human-readable differences to `--json`.
+Rust callers can keep [Project::compare] and [Ledger::changes] for text.
 
 ## Compatibility
 
