@@ -1,3 +1,5 @@
+<a href="https://r0whammer.github.io/lemmakit/"><img align="right" src="docs/assets/inspector.png" width="148" height="148" alt="Lemma the lemur inspecting you through a magnifying glass"></a>
+
 # LemmaKit
 
 [![Documentation](https://img.shields.io/badge/docs-rustdoc-2563eb)](https://r0whammer.github.io/lemmakit/)
@@ -12,6 +14,16 @@ of the input and ten. Inspect the [ledger](sample/ledger.json) or the
 [alternate Cargo workspace](sample/alternate/check.json).
 
 ## Start here
+
+<p>
+  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#quickstart"><img src="docs/assets/curiosity.png" width="76" alt="Quickstart with Lemma"></a>
+  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#worked-example"><img src="docs/assets/mathematician.png" width="76" alt="Explore the worked example"></a>
+  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics"><img src="docs/assets/proof-writer.png" width="76" alt="Understand the proof audit"></a>
+</p>
+
+[Quickstart](https://r0whammer.github.io/lemmakit/lemmakit/#quickstart) ·
+[Worked example](https://r0whammer.github.io/lemmakit/lemmakit/#worked-example) ·
+[Proof audit](https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics)
 
 With stable Rust, build the manual and run the offline proof-independent tests.
 

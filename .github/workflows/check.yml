@@ -16,7 +16,9 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo doc --locked --no-deps
-      - run: python3 tests/links.py
+      - run: |
+          cp -R docs/assets target/doc/
+          python3 tests/links.py
       - name: Prepare documentation landing page
         if: github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |

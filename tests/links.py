@@ -9,6 +9,7 @@ class Page(HTMLParser):
     def __init__(self, path):
         super().__init__()
         self.links = []
+        self.images = set()
         self.ids = set()
         self.feed(path.read_text(encoding="utf-8"))
 
@@ -18,11 +19,22 @@ class Page(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "a" and "href" in attrs:
             self.links.append(attrs["href"])
+        if tag == "img":
+            self.images.add(attrs["src"])
 
 
 page = cache(Page)
 root = Path("target/doc/lemmakit").resolve()
 home = root / "index.html"
+assert "https://github.com/r0whammer/lemmakit" in page(home).links
+assets = "https://r0whammer.github.io/lemmakit/assets/"
+for pose in ("inspector", "curiosity", "mathematician", "proof-writer"):
+    name = pose + ".png"
+    assert assets + name in page(home).images, name
+    source = Path("docs/assets") / name
+    assert source.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), name
+    if (root.parent / "assets").exists():
+        assert (root.parent / "assets" / name).read_bytes() == source.read_bytes(), name
 assert {"quickstart", "configuration", "audit-semantics", "regression-review"} <= page(home).ids
 for path in root.glob("*.html"):
     for link in page(path).links:

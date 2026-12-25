@@ -1,4 +1,6 @@
 #![doc = include_str!("../docs/index.md")]
+#![doc(html_logo_url = "https://r0whammer.github.io/lemmakit/assets/inspector.png")]
+#![doc(html_favicon_url = "https://r0whammer.github.io/lemmakit/assets/inspector.png")]
 #![deny(missing_docs, rustdoc::broken_intra_doc_links)]
 
 mod pipeline;

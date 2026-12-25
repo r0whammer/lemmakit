@@ -1,8 +1,9 @@
 # LemmaKit
 
 Trace a public Rust function to a theorem about its generated Lean model.
-Start with [Quickstart](#quickstart), inspect the [sample](#worked-example),
-or open [Project] for the library interface.
+
+**[GitHub repository](https://github.com/r0whammer/lemmakit)** ·
+[Quickstart](#quickstart) · [Worked example](#worked-example) · [Library API](Project)
 
 [Configuration](#configuration) · [CLI](#cli-reference) · [Extraction](#extraction) ·
 [Audit](#audit-semantics) · [Trust](#trust-boundaries) · [Review](#regression-review) ·
@@ -21,6 +22,8 @@ or open [Project] for the library interface.
 ```
 
 ## Quickstart
+
+<img src="https://r0whammer.github.io/lemmakit/assets/curiosity.png" alt="Lemma looking up at a question mark formed by his tail" width="112" height="112" style="float:right; margin:0 0 1rem 1rem; border-radius:18%">
 
 For Rust work alone, install stable Rust with Cargo and run `cargo test --locked`.
 For replay use x86-64 Linux with Git and Nix with flakes enabled.
@@ -60,6 +63,8 @@ git diff -- sample/ledger.json
 ```
 
 ## Worked example
+
+<img src="https://r0whammer.github.io/lemmakit/assets/mathematician.png" alt="Lemma studying a theorem at the chalkboard" width="112" height="112" loading="lazy" style="float:right; margin:0 0 1rem 1rem; border-radius:18%">
 
 `sample/src/lib.rs` returns ten when a byte exceeds ten and otherwise
 returns its input. Charon extracts this actual library. The Lean theorem in
@@ -175,6 +180,8 @@ other workspace code.
 
 ## Audit semantics
 
+<img src="https://r0whammer.github.io/lemmakit/assets/proof-writer.png" alt="Lemma marking a completed proof with a gold check" width="112" height="112" loading="lazy" style="float:right; margin:0 0 1rem 1rem; border-radius:18%">
+
 [Project::audit] imports the selected module into a temporary Lean program.
 It iterates compiled theorem declarations in that module, including auxiliary
 ones for axiom checking. Only `propext`, `Classical.choice` and `Quot.sound`
@@ -215,6 +222,8 @@ intentional differences through a separately protected review process.
 
 Run `cargo test --locked` and `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`,
 then `python3 tests/links.py`. Open `target/doc/lemmakit/index.html`.
+Local rustdoc loads Lemma's illustrations from the published site. The
+Pages job copies the four PNGs in `docs/assets` into the site artifact.
 For proof jobs use the quickstart shell and cache step, then run
 `lemmakit ledger sample/lemma.json` and `python3 tests/proofs.py`.
 Fetch history and pass the target branch's base SHA to
