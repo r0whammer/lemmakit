@@ -216,12 +216,17 @@ the project tools on PATH. Errors go to stderr. Successful checks may be silent.
 
 | Command | Effect |
 |---|---|
+| `validate` | Check the inventory against the Rust library offline, without running tools |
 | `doctor` | Parse sources and probe Git, Cargo, Charon, Aeneas, Lake and Lean |
 | `model` | Compare both generated files byte for byte, or install them with `--write` |
 | `build` | Check model and source tokens, then build the selected module |
 | `audit` | Repeat build and print fresh evidence as JSON |
 | `ledger` | Repeat audit and check adjacent `ledger.json`, or replace it with `--write` |
 | `compare` | Require a fresh ledger and compare to `BASE` at the same path |
+
+Run `lemmakit validate sample/lemma.json` with just the executable and a checkout.
+It checks coverage and assumption references. Use `model` for extraction and
+freshness, then `audit` for Lean replay or `ledger` to also check saved evidence.
 
 Exit codes are 0 for success, 1 for a failed check, missing input or tool,
 2 for usage errors and 3 for reviewed-path differences requiring attention.

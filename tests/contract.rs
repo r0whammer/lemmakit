@@ -30,12 +30,32 @@ fn layouts() -> anyhow::Result<()> {
         )?;
         fs::create_dir(root.join("proofs"))?;
         Project::open(&config)?;
+        let validate = || {
+            Command::new(env!("CARGO_BIN_EXE_lemmakit"))
+                .arg("validate")
+                .arg(&config)
+                .env("PATH", "")
+                .output()
+        };
+        assert!(validate()?.status.success());
         let doctor = Command::new(env!("CARGO_BIN_EXE_lemmakit"))
             .arg("doctor")
             .arg(&config)
             .env("PATH", "")
             .output()?;
         assert_eq!(doctor.status.code(), Some(1));
+        inventory["properties"][0]["assumptions"] = json!(["unknown"]);
+        for expected in ["identity: unregistered assumption unknown", "example::keep"] {
+            fs::write(&config, serde_json::to_vec(&inventory)?)?;
+            let result = validate()?;
+            assert_eq!(result.status.code(), Some(1));
+            let error = String::from_utf8(result.stderr)?;
+            assert!(
+                error.contains(config.to_str().unwrap()) && error.contains(expected),
+                "{error}"
+            );
+            inventory["properties"] = json!([]);
+        }
     }
     Ok(())
 }

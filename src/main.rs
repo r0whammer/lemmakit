@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use lemmakit::Project;
 use std::process::ExitCode;
 
@@ -6,6 +6,7 @@ const HELP: &str = "LemmaKit | Rust to Lean verification
 
 Usage: lemmakit COMMAND CONFIG [--write | BASE]
 
+  validate Check inventory and Rust coverage offline (no extraction or Lean replay)
   doctor   Check inventory and proof prerequisites
   model    Regenerate in isolation and compare (--write installs generated files)
   build    Check model freshness and build the Lean module
@@ -24,13 +25,14 @@ fn run(args: &[String]) -> Result<u8> {
     if !(match cmd.as_str() {
         "model" | "ledger" => rest.is_empty() || write,
         "compare" => rest.len() == 1 && !rest[0].starts_with('-'),
-        "doctor" | "build" | "audit" => rest.is_empty(),
+        "validate" | "doctor" | "build" | "audit" => rest.is_empty(),
         _ => false,
     }) {
         return Ok(2);
     }
-    let p = Project::open(path)?;
+    let p = Project::open(path).with_context(|| format!("validating {path}"))?;
     match cmd.as_str() {
+        "validate" => (),
         "doctor" => p.doctor()?,
         "model" => p.model(write)?,
         "build" => p.build()?,

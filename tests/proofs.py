@@ -13,6 +13,10 @@ def check(*args, code=0, message=""):
     print("ok", *args, message, flush=True)
 
 
+for config in ("sample/lemma.json", "sample/alternate/check.json"):
+    subprocess.run([shutil.which("lemmakit"), "validate", config], env={"PATH": ""}, check=True)
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "copy"
     shutil.copytree("sample", root, ignore=shutil.ignore_patterns(".lake", "target"))
