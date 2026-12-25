@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 const HELP: &str = "LemmaKit | Rust to Lean verification
 
-Usage: lemmakit COMMAND CONFIG [--write | BASE]
+Usage: lemmakit COMMAND CONFIG [--write | BASE [--json]]
 
   validate Check inventory and Rust coverage offline (no extraction or Lean replay)
   doctor   Check inventory and proof prerequisites
@@ -12,7 +12,7 @@ Usage: lemmakit COMMAND CONFIG [--write | BASE]
   build    Check model freshness and build the Lean module
   audit    Build and inspect compiled theorems, print JSON
   ledger   Repeat audit and check ledger.json (--write updates it)
-  compare  Verify ledger and report changes against Git revision BASE
+  compare  Verify ledger and report changes against Git revision BASE [--json]
 
 Exit 0 success, 1 check or tool failure, 2 invalid usage, 3 differences.
 Use only with trusted projects. --write replaces owned outputs.";
@@ -24,7 +24,11 @@ fn run(args: &[String]) -> Result<u8> {
     let write = rest == ["--write"];
     if !(match cmd.as_str() {
         "model" | "ledger" => rest.is_empty() || write,
-        "compare" => rest.len() == 1 && !rest[0].starts_with('-'),
+        "compare" => {
+            rest.first()
+                .is_some_and(|base| !base.is_empty() && !base.starts_with('-'))
+                && (rest.len() == 1 || rest[1..] == ["--json"])
+        }
         "validate" | "doctor" | "build" | "audit" => rest.is_empty(),
         _ => false,
     }) {
@@ -41,11 +45,15 @@ fn run(args: &[String]) -> Result<u8> {
             p.ledger(write)?;
         }
         "compare" => {
-            let changes = p.compare(&rest[0])?;
-            if !changes.is_empty() {
-                for c in changes {
+            let changes = p.compare_report(&rest[0])?;
+            if rest.len() == 2 {
+                println!("{}", serde_json::to_string(&changes)?);
+            } else {
+                for c in &changes {
                     eprintln!("{c}");
                 }
+            }
+            if !changes.is_empty() {
                 return Ok(3);
             }
         }
