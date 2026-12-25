@@ -1,4 +1,5 @@
 """Run inside the pinned shell with lemmakit on PATH and warmed sample dependencies."""
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +12,11 @@ def check(*args, code=0, message=""):
     if result.returncode != code or message not in output:
         raise RuntimeError(f"{args} returned {result.returncode}, expected {code} {message}\n{output}")
     print("ok", *args, message, flush=True)
+    return result.stdout
+
+
+for config in ("sample/lemma.json", "sample/alternate/check.json"):
+    subprocess.run([shutil.which("lemmakit"), "validate", config], env={"PATH": ""}, check=True)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -24,6 +30,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
           "commit", "-qm", "baseline")
     check("lemmakit", "compare", "lemma.json", "HEAD")
+    unchanged = check("lemmakit", "compare", "lemma.json", "HEAD", "--json")
+    assert json.loads(unchanged) == []
+    for flags in ([], ["--json"]):
+        failed = check("lemmakit", "compare", "lemma.json", "missing-base", *flags, code=1)
+        assert not failed
     rule = root / "src/lib.rs"
     original = rule.read_text()
     rule.write_text(original.replace("10", "11"))
@@ -41,3 +52,6 @@ with tempfile.TemporaryDirectory() as tmp:
     check("lemmakit", "ledger", "lemma.json", code=1, message="stale ledger")
     check("lemmakit", "ledger", "lemma.json", "--write")
     check("lemmakit", "compare", "lemma.json", "HEAD", code=3, message="changed guarantee")
+    report = json.loads(check("lemmakit", "compare", "lemma.json", "HEAD", "--json", code=3))
+    assert report[0]["property_id"] == "counter.upper-limit"
+    assert report[0]["old"]["theorem"]["statement"] != report[0]["new"]["theorem"]["statement"]

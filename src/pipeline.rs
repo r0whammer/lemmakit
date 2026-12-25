@@ -1,4 +1,4 @@
-use crate::{Fact, Inventory, Ledger};
+use crate::{Difference, Fact, Inventory, Ledger};
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::{
@@ -318,6 +318,15 @@ impl Project {
 
     /// Recheck the current ledger and compare to the same path at a Git revision.
     pub fn compare(&self, base: &str) -> Result<Vec<String>> {
+        Ok(self
+            .compare_report(base)?
+            .iter()
+            .map(ToString::to_string)
+            .collect())
+    }
+
+    /// Check the current ledger and return structured differences against a Git baseline.
+    pub fn compare_report(&self, base: &str) -> Result<Vec<Difference>> {
         let git = |args: &[&str]| run(Command::new("git").current_dir(&self.root).args(args));
         let sha = git(&[
             "rev-parse",
@@ -327,7 +336,7 @@ impl Project {
         ])?;
         let data = git(&["show", &format!("{}:./ledger.json", sha.trim())])?;
         let old: Ledger = serde_json::from_str(&data)?;
-        Ok(old.changes(&self.ledger(false)?))
+        Ok(old.differences(&self.ledger(false)?))
     }
 }
 
