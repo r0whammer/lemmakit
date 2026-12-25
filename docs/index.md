@@ -54,7 +54,8 @@ The [worked example](#worked-example) shows the exact guarantee for `cap`.
 
 For a [published release](https://github.com/r0whammer/lemmakit/releases),
 use stable Rust and Cargo to build the CLI from [crates.io](https://crates.io/crates/lemmakit).
-Before the first release, follow the [source instructions](#replay-from-source).
+To try the examples with the pinned proof tools, follow the
+[source instructions](#replay-from-source).
 
 ```sh
 cargo install --locked lemmakit

@@ -4,6 +4,8 @@
 
 # LemmaKit
 
+[![crates.io](https://img.shields.io/crates/v/lemmakit.svg)](https://crates.io/crates/lemmakit)
+[![docs.rs](https://docs.rs/lemmakit/badge.svg)](https://docs.rs/lemmakit/)
 [![Development manual](https://img.shields.io/badge/docs-main-2563eb)](https://r0whammer.github.io/lemmakit/)
 [![GitHub Releases](https://img.shields.io/badge/GitHub-releases-24292f)](https://github.com/r0whammer/lemmakit/releases)
 
@@ -39,7 +41,8 @@ how to configure a different rule.
 
 [Quickstart](https://r0whammer.github.io/lemmakit/lemmakit/#quickstart) ·
 [Worked example](https://r0whammer.github.io/lemmakit/lemmakit/#worked-example) ·
-[Proof audit](https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics)
+[Proof audit](https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics) ·
+[0.2.0 roadmap](https://github.com/r0whammer/lemmakit/blob/main/ROADMAP.md)
 
 LemmaKit is experimental. The Rust library can validate inventories and
 compare saved ledgers without Lean. Full proof replay also needs Charon,
@@ -48,10 +51,8 @@ contains a pinned Nix environment and two example projects.
 
 ### Install a release
 
-Check [GitHub Releases](https://github.com/r0whammer/lemmakit/releases)
-for available versions. Until the first release, use the source instructions below.
-For a published version on [crates.io](https://crates.io/crates/lemmakit),
-install the CLI with stable Rust and Cargo.
+Install the latest CLI from [crates.io](https://crates.io/crates/lemmakit)
+with stable Rust and Cargo.
 
 ```sh
 cargo install --locked lemmakit
