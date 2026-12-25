@@ -42,7 +42,7 @@ how to configure a different rule.
 [Quickstart](https://r0whammer.github.io/lemmakit/lemmakit/#quickstart) ·
 [Worked example](https://r0whammer.github.io/lemmakit/lemmakit/#worked-example) ·
 [Proof audit](https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics) ·
-[0.2.0 roadmap](https://github.com/r0whammer/lemmakit/blob/main/ROADMAP.md)
+[0.2.0 milestones](https://github.com/r0whammer/lemmakit/milestones)
 
 LemmaKit is experimental. The Rust library can validate inventories and
 compare saved ledgers without Lean. Full proof replay also needs Charon,
