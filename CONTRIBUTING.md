@@ -74,17 +74,23 @@ head commit message to run checks without deploying the manual for that push.
    administrator bypass. Enable prevention of self-review when a second
    maintainer is available. The workflow checks that reviewers are configured
    before requesting approval.
-3. Verify the publishing account's email on crates.io. Create an expiring
-   [API token](https://crates.io/settings/tokens) with permission to publish
-   a new crate for the first release. Store it only as the `crates-io`
-   environment secret `CARGO_REGISTRY_TOKEN`. After the first publication,
-   replace it with a token limited to new versions of `lemmakit` and revoke
-   the initial token. Never put a token in a commit or command argument.
+3. In the [crate settings](https://crates.io/crates/lemmakit/settings),
+   configure [Trusted Publishing](https://crates.io/docs/trusted-publishing)
+   for GitHub Actions. Use owner `r0whammer`, repository `lemmakit`, workflow
+   filename `check.yml` and environment `crates-io`. Keep the environment
+   restriction in place. Update the registration if these names change.
+
+After approval and the tag check, the publish job uses GitHub OpenID Connect
+to request a temporary crates.io token. Only the Cargo upload step receives
+it as `CARGO_REGISTRY_TOKEN`. The authentication action revokes it at job
+completion. No stored publishing secret is required. If authentication
+fails, check the registered identity and the publish job's `id-token: write`
+permission before retrying.
 
 ### Prepare a release
 
-1. Confirm name availability for the first release or ownership for later
-   versions. Review [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), dependencies
+1. Confirm crate ownership and the trusted publisher registration.
+   Review [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), dependencies
    and the archive contents. Review any guarantee changes independently.
 2. Set the stable version in [Cargo.toml](Cargo.toml), refresh `Cargo.lock`
    with `cargo check` and review its diff. Replace `(unreleased)` in

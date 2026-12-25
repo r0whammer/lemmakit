@@ -129,6 +129,9 @@ jobs:
     needs: [validate, rust, proofs]
     runs-on: ubuntu-24.04
     environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -139,11 +142,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+      - name: Authenticate with crates.io via GitHub OIDC
+        id: crates
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Publish the approved revision
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
         run: |
-          : "${CARGO_REGISTRY_TOKEN:?Missing crates-io environment secret}"
+          : "${CARGO_REGISTRY_TOKEN:?Trusted Publishing returned no token}"
           cargo publish --locked --registry crates-io
 
   github-release:
