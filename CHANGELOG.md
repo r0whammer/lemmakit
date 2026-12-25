@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-25)
 
 - Run `lemmakit validate CONFIG` without the proof toolchain.
 - Inspect old and new values with `compare CONFIG BASE` or add `--json`

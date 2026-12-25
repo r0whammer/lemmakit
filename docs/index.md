@@ -62,7 +62,7 @@ cargo install --locked lemmakit
 lemmakit --help
 ```
 
-For reproducible CI, add `--version '=0.1.0'` to the install command when
+For reproducible CI, add `--version '=0.2.0'` to the install command when
 using that release. Cargo installs the executable. Proof commands also
 need Git, Charon, Aeneas, Lake and Lean on PATH in the consumer's environment.
 
@@ -443,7 +443,7 @@ exit codes, inventory schema and ledger format. Breaking changes to these
 interfaces require a new minor version and migration notes in the changelog.
 Fixes to validation can reject previously accepted inputs.
 
-For 0.1.0 the supported replay environment is x86-64 Linux (including
+For 0.2.0 the supported replay environment is x86-64 Linux (including
 Ubuntu on WSL2) with Lean and Mathlib 4.35.0, Aeneas `74aabd52`,
 Charon `260ba2c8` and Rust nightly `2026-09-17`. Use the matching repository
 revision for the full toolchain locks and samples. Pin the checker version
