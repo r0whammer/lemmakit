@@ -1,0 +1,71 @@
+use anyhow::{Result, bail};
+use lemmakit::Project;
+use std::process::ExitCode;
+
+const HELP: &str = "LemmaKit | Rust to Lean verification
+
+Usage: lemmakit COMMAND CONFIG [--write | BASE]
+
+  doctor   Check inventory and proof prerequisites
+  model    Regenerate in isolation and compare (--write installs generated files)
+  build    Check model freshness and build the Lean module
+  audit    Build and inspect compiled theorems, print JSON
+  ledger   Repeat audit and check ledger.json (--write updates it)
+  compare  Verify ledger and report changes against Git revision BASE
+
+Exit 0 success, 1 check or tool failure, 2 invalid usage, 3 differences.
+Use only with trusted projects. --write replaces owned outputs.";
+
+fn run(args: &[String]) -> Result<u8> {
+    let [cmd, path, rest @ ..] = args else {
+        return Ok(2);
+    };
+    let write = rest == ["--write"];
+    if !(match cmd.as_str() {
+        "model" | "ledger" => rest.is_empty() || write,
+        "compare" => rest.len() == 1 && !rest[0].starts_with('-'),
+        "doctor" | "build" | "audit" => rest.is_empty(),
+        _ => false,
+    }) {
+        return Ok(2);
+    }
+    let p = Project::open(path)?;
+    match cmd.as_str() {
+        "doctor" => p.doctor()?,
+        "model" => p.model(write)?,
+        "build" => p.build()?,
+        "audit" => print!("{}", p.audit()?.render()?),
+        "ledger" => {
+            p.ledger(write)?;
+        }
+        "compare" => {
+            let changes = p.compare(&rest[0])?;
+            if !changes.is_empty() {
+                for c in changes {
+                    eprintln!("{c}");
+                }
+                return Ok(3);
+            }
+        }
+        _ => bail!("unknown command"),
+    }
+    Ok(0)
+}
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["--help"] || args == ["-h"] || args == ["help"] {
+        println!("{HELP}");
+        return ExitCode::SUCCESS;
+    }
+    match run(&args) {
+        Ok(2) => {
+            eprintln!("{HELP}");
+            ExitCode::from(2)
+        }
+        Ok(n) => ExitCode::from(n),
+        Err(e) => {
+            eprintln!("lemmakit: {e:#}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "manifest": "engine/Cargo.toml",
+  "package": "low-water",
+  "lake": "../proofs",
+  "module": "Bounds.Quota",
+  "model": "Bounds.Extracted",
+  "namespace": "Quota",
+  "coverage": "tracked",
+  "assumptions": {"unit": "Caller measures quota in whole units"},
+  "properties": [
+    {
+      "id": "quota.minimum",
+      "production": "low_water::floor",
+      "precondition": "All byte values",
+      "assumptions": ["unit"],
+      "theorem": "Quota.floor_max"
+    }
+  ]
+}

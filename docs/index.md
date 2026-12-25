@@ -1,0 +1,246 @@
+# LemmaKit
+
+Trace a public Rust function to a theorem about its generated Lean model.
+Start with [Quickstart](#quickstart), inspect the [sample](#worked-example),
+or open [Project] for the library interface.
+
+[Configuration](#configuration) · [CLI](#cli-reference) · [Extraction](#extraction) ·
+[Audit](#audit-semantics) · [Trust](#trust-boundaries) · [Review](#regression-review) ·
+[CI](#ci-recipes) · [Upgrades](#upgrades) · [Troubleshooting](#troubleshooting)
+
+```text
+ production Rust  ── Charon ──► LLBC ── Aeneas ──► Types + Funs
+       │                                               │
+       │                                      independent Lean spec
+       ▼                                               ▼
+ public functions  ──► inventory                 Lake build
+                           │                           │
+                           └─────► ledger ◄──── compiled audit
+                                     │
+                             compare with Git base
+```
+
+## Quickstart
+
+For Rust work alone, install stable Rust with Cargo and run `cargo test --locked`.
+For replay use x86-64 Linux with Git and Nix with flakes enabled.
+On Windows, open Ubuntu under WSL2, install Nix inside Ubuntu and clone
+into the Linux home directory. Keep the checkout on the Linux filesystem
+for case sensitivity and Lake performance. Allow several GB for Mathlib
+and additional space for Nix and compiler builds. The first run needs network access.
+
+```sh
+git clone https://github.com/r0whammer/lemmakit.git
+cd lemmakit
+nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-file
+cargo install --locked --path . --root "$PWD/target/tools"
+export PATH="$PWD/target/tools/bin:$PATH"
+lemmakit --help
+lemmakit doctor sample/lemma.json
+(cd sample/proofs && lake exe cache get)
+lemmakit model sample/lemma.json
+lemmakit build sample/lemma.json
+lemmakit audit sample/lemma.json
+lemmakit ledger sample/lemma.json
+lemmakit compare sample/lemma.json HEAD
+lemmakit ledger sample/alternate/check.json
+```
+
+A successful comparison to HEAD is a smoke test. Use a trusted base
+commit for real review. To regenerate after editing a rule, start with a clean
+tree, run the following and review every diff. The ledger step requires a
+passing proof, so repair the specification or implementation first if needed.
+
+```sh
+lemmakit model sample/lemma.json --write
+git diff -- sample/proofs
+lemmakit model sample/lemma.json
+lemmakit ledger sample/lemma.json --write
+git diff -- sample/ledger.json
+```
+
+## Worked example
+
+`sample/src/lib.rs` returns ten when a byte exceeds ten and otherwise
+returns its input. Charon extracts this actual library. The Lean theorem in
+`sample/proofs/Bounds.lean` uses an independent minimum operation.
+
+```text
+theorem Bounds.cap_min (n : U8) : Bounds.cap n = ok (min n 10#u8)
+```
+
+The equality requires a successful result with exactly the specified value,
+including at zero, ten and 255. The proof splits on the model branch and
+uses order lemmas. Inspect `sample/ledger.json` for the elaborated statement
+and axioms. The alternate workspace in `sample/alternate` proves a lower
+bound via maximum, with a different module, namespace and source path.
+
+## Library reference
+
+[Project::open] validates a consumer offline. [Project::model] checks freshness,
+[Project::build] includes model validation, and [Project::audit] returns a
+[Ledger]. [Project::compare] loads the baseline from Git. For tooling that
+already has source symbols, use [Inventory::validate] directly.
+
+```rust
+use lemmakit::{Inventory, Ledger};
+use std::collections::BTreeSet;
+
+let input = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/sample/lemma.json"));
+let inventory: Inventory = serde_json::from_str(input)?;
+inventory.validate(&BTreeSet::from(["tiny_limit::cap".to_owned()]))?;
+assert_eq!(inventory.properties[0].id, "counter.upper-limit");
+let saved: Ledger = serde_json::from_str(include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"), "/sample/ledger.json"
+)))?;
+assert!(saved.changes(&saved).is_empty());
+# Ok::<(), anyhow::Error>(())
+```
+
+```no_run
+use lemmakit::Project;
+let project = Project::open("sample/lemma.json")?;
+project.doctor()?;
+println!("{}", project.audit()?.render()?);
+# Ok::<(), anyhow::Error>(())
+```
+
+## Configuration
+
+Copy `sample/lemma.json` to a dedicated directory for each consumer.
+[Inventory] is the JSON schema. Unknown fields fail validation.
+
+| Field | Meaning |
+|---|---|
+| `manifest`, `package` | Relative path to the member Cargo.toml and exact package name |
+| `lake` | Lake root relative to the JSON file, including its own toolchain and manifest |
+| `module` | Dotted module declaring the theorems, mapped to a Lean file below the Lake root |
+| `model` | Dotted prefix for generated modules, e.g. `Bounds.Code` owns `Bounds/Code` |
+| `namespace` | Lean namespace supplied to Aeneas, independent of the directory |
+| `coverage` | `complete` or `tracked`, see [Coverage] |
+| `assumptions` | Map of stable nonempty IDs to human-readable external conditions |
+| `properties` | List of [Property] records, one or more per public function |
+
+Each row has a unique permanent `id`, `production` in `library::function`
+form, a nonempty `precondition` and an `assumptions` array of registered IDs.
+Use the library name, replacing package hyphens with underscores unless
+`[lib].name` overrides it. Supply exactly one of `theorem` (qualified name)
+or `gap` (explanation with a follow-up). Only tracked coverage accepts a gap.
+A gap still needs a generated definition and has no theorem evidence.
+Example replacement for a theorem field under tracked coverage:
+
+```json
+{ "gap": "Boundary specification awaits review in issue 42" }
+```
+
+Use simple ASCII Lean names. Set tool versions in the consumer's
+flake inputs and lock, `lean-toolchain` and Lake files. Executables resolve
+through PATH. The example pins Lean 4.35.0, Aeneas `74aabd52`,
+Charon `260ba2c8` and its Rust nightly of 2026-09-17. Other combinations
+require replay. [Project::doctor] checks availability, not binary identity.
+
+## CLI reference
+
+`lemmakit COMMAND CONFIG [--write | BASE]` runs from any directory with
+the project tools on PATH. Errors go to stderr. Successful checks may be silent.
+
+| Command | Effect |
+|---|---|
+| `doctor` | Parse sources and probe Git, Cargo, Charon, Aeneas, Lake and Lean |
+| `model` | Compare both generated files byte for byte, or install them with `--write` |
+| `build` | Check model and source tokens, then build the selected module |
+| `audit` | Repeat build and print fresh evidence as JSON |
+| `ledger` | Repeat audit and check adjacent `ledger.json`, or replace it with `--write` |
+| `compare` | Require a fresh ledger and compare to `BASE` at the same path |
+
+Exit codes are 0 for success, 1 for a failed check, missing input or tool,
+2 for usage errors and 3 for reviewed-path differences requiring attention.
+Writes can partially complete on I/O failure. Work in version control.
+
+## Extraction
+
+[Project::model] runs Charon's Aeneas preset with Cargo `--locked` for
+the selected package. Commit the workspace Cargo.lock first. The temporary LLBC
+feeds Aeneas in split-file mode. Extra files such as external templates in
+the model directory fail closed. Paths and source spans in generated comments
+matter for freshness. Mapping relies on the pinned generator's public function
+comments and definition syntax.
+
+Coverage counts syntactically public free functions in one library file
+(default `src/lib.rs` or `[lib].path`). Only function items with doc or inline
+attributes are supported. Put the rules in a small member crate. Modules,
+methods, conditional APIs, generated APIs, renames by the backend and
+general Cargo feature matrices are outside this release. No claim covers
+other workspace code.
+
+## Audit semantics
+
+[Project::audit] imports the selected module into a temporary Lean program.
+It iterates compiled theorem declarations in that module, including auxiliary
+ones for axiom checking. Only `propext`, `Classical.choice` and `Quot.sound`
+may occur transitively. A conservative token scan also rejects placeholders,
+axiom declarations, native decision and certain implementation escapes, even
+in comments. Each named theorem must occur in this module and its type
+must directly reference the expected definition from the generated Funs module.
+The ledger records selected statements, sorted dependencies, bindings and
+SHA-256 digests of the proof file and generated source pair.
+
+## Trust boundaries
+
+Trust the checked-out build scripts, configuration, compiler, translators,
+Lean kernel, libraries, package caches and runner. Use isolated environments
+without secrets for untrusted changes. Commands execute project code.
+The checker does not verify machine code, translator correctness, the accuracy
+of English preconditions or whether callers satisfy them. Registered assumptions
+are review metadata and cannot authorize Lean axioms. A theorem can mention a
+function vacuously. Read the statement. A pretty-printed type is not a canonical
+semantic encoding. Imported helper bodies, lock changes and other modules need
+separate review. Whole-workspace coverage and automated semantic implication
+checking remain future work.
+
+## Regression review
+
+[Ledger::changes] flags altered or removed obligations by ID, including changed
+theorem text, dependencies, assumptions and preconditions. Inventory edits,
+even additions and reordering, and source digest changes also trigger review.
+Keep IDs stable. Review both ledgers and source diffs against an immutable
+trusted base. Record the reason, affected users and migration in the change.
+Require an independent maintainer decision bound to the exact head and base
+through protected repository controls. Dismiss stale approvals on new pushes.
+A PR-edited file cannot grant consent. Comparison never consumes waivers and
+continues to return 3 after review. Keep the replay check mandatory and handle
+intentional differences through a separately protected review process.
+
+## CI recipes
+
+Run `cargo test --locked` and `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`,
+then `python3 tests/links.py`. Open `target/doc/lemmakit/index.html`.
+For proof jobs use the quickstart shell and cache step, then run
+`lemmakit ledger sample/lemma.json` and `python3 tests/proofs.py`.
+Fetch history and pass the target branch's base SHA to
+`lemmakit compare sample/lemma.json "$BASE"` in a PR. A missing baseline fails.
+Run trusted checker code separately when a PR can edit the gate itself.
+The manual Pages workflow builds only on upstream main. Configure GitHub
+Pages for Actions and restrict the github-pages environment to protected main
+before dispatching it.
+
+## Upgrades
+
+Change the Aeneas flake input deliberately and refresh `flake.lock` with
+`nix flake update aeneas`. Match the full revision in the Lake requirement
+and copy the backend's Lean toolchain version. Run `lake update` and
+`lake exe cache get` in the proof directory. Regenerate both models and
+ledgers, inspect statement and axiom differences, and replay the negative
+suite. Keep dependency upgrades separate from changes to the rule.
+
+## Troubleshooting
+
+| Symptom | First check |
+|---|---|
+| Missing executable or wrong nightly | Enter the locked shell and run `doctor` from the quickstart |
+| Cargo rejects the lock | Generate and review the consumer lock from the workspace root |
+| Stale model | Check LF endings, generator pins, package path and unexpected files before writing |
+| Missing compiled theorem | Check qualified name, Lake module and direct reference to the generated definition |
+| Unexpected axiom | Inspect `#print axioms` for the theorem and replace the offending dependency |
+| Stale ledger | Compare fresh `audit` output with the committed JSON |
+| Git cannot resolve base | Fetch the named commit and confirm the ledger existed at that path |

@@ -1,0 +1,52 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.98.1 --component rustfmt,clippy && rustup default 1.98.1
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo doc --locked --no-deps
+      - run: python3 tests/links.py
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
+        with:
+          extra_nix_config: |
+            extra-substituters = https://hacl.cachix.org
+            extra-trusted-public-keys = hacl.cachix.org-1:FzsZ2xsByOwKwIWNPII7yMOelJNDZ12mDAj3d1eGX0c=
+            http2 = false
+            fallback = true
+      - name: Replay both examples and exercise failures
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          nix develop --no-update-lock-file --command bash -euo pipefail -c '
+            cargo install --locked --path . --root "$RUNNER_TEMP/tools"
+            export PATH="$RUNNER_TEMP/tools/bin:$PATH"
+            lemmakit doctor sample/lemma.json
+            (cd sample/proofs && lake exe cache get)
+            for config in sample/lemma.json sample/alternate/check.json; do
+              if [ -n "$BASE" ]; then
+                lemmakit compare "$config" "$BASE"
+              else
+                lemmakit ledger "$config"
+              fi
+            done
+            python3 tests/proofs.py
+          '

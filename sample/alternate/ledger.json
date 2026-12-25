@@ -1,0 +1,45 @@
+{
+  "inventory": {
+    "manifest": "engine/Cargo.toml",
+    "package": "low-water",
+    "lake": "../proofs",
+    "module": "Bounds.Quota",
+    "model": "Bounds.Extracted",
+    "namespace": "Quota",
+    "coverage": "tracked",
+    "assumptions": {
+      "unit": "Caller measures quota in whole units"
+    },
+    "properties": [
+      {
+        "id": "quota.minimum",
+        "production": "low_water::floor",
+        "precondition": "All byte values",
+        "assumptions": [
+          "unit"
+        ],
+        "theorem": "Quota.floor_max",
+        "gap": null
+      }
+    ]
+  },
+  "proof_sha256": "84e34f82eaec976146f20dc0bc26618f9fdc1a4e888bc994c30f041bc1ff26ed",
+  "model_sha256": "cde70bbc950c54c684c6be826a60cd2ea169de73a46bce90f5241e01ff31a980",
+  "definitions": {
+    "quota.minimum": "Quota.floor"
+  },
+  "theorems": {
+    "quota.minimum": {
+      "name": "Quota.floor_max",
+      "statement": "∀ (n : Aeneas.Std.U8), Quota.floor n = Aeneas.Std.Result.ok (Max.max n 3#u8)",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "generated": [
+        "Quota.floor"
+      ]
+    }
+  }
+}

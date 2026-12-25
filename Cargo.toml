@@ -1,0 +1,17 @@
+[package]
+name = "lemmakit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Trace Rust rules to compiled Lean theorems"
+repository = "https://github.com/r0whammer/lemmakit"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+syn = { version = "2", features = ["full"] }
+tempfile = "3"
+toml = "0.9"
+sha2 = "0.10"

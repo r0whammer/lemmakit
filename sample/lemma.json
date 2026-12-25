@@ -1,0 +1,19 @@
+{
+  "manifest": "Cargo.toml",
+  "package": "tiny-limit",
+  "lake": "proofs",
+  "module": "Bounds",
+  "model": "Bounds.Code",
+  "namespace": "Bounds",
+  "coverage": "complete",
+  "assumptions": {},
+  "properties": [
+    {
+      "id": "counter.upper-limit",
+      "production": "tiny_limit::cap",
+      "precondition": "All u8 inputs",
+      "assumptions": [],
+      "theorem": "Bounds.cap_min"
+    }
+  ]
+}
