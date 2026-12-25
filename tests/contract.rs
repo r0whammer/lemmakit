@@ -30,12 +30,43 @@ fn layouts() -> anyhow::Result<()> {
         )?;
         fs::create_dir(root.join("proofs"))?;
         Project::open(&config)?;
+        let validate = || {
+            Command::new(env!("CARGO_BIN_EXE_lemmakit"))
+                .arg("validate")
+                .arg(&config)
+                .env("PATH", "")
+                .output()
+        };
+        assert!(validate()?.status.success());
+        for flag in [None, Some("--json")] {
+            let failed = Command::new(env!("CARGO_BIN_EXE_lemmakit"))
+                .arg("compare")
+                .arg(&config)
+                .arg("HEAD")
+                .args(flag)
+                .env("PATH", "")
+                .output()?;
+            assert_eq!(failed.status.code(), Some(1));
+            assert!(failed.stdout.is_empty());
+        }
         let doctor = Command::new(env!("CARGO_BIN_EXE_lemmakit"))
             .arg("doctor")
             .arg(&config)
             .env("PATH", "")
             .output()?;
         assert_eq!(doctor.status.code(), Some(1));
+        inventory["properties"][0]["assumptions"] = json!(["unknown"]);
+        for expected in ["identity: unregistered assumption unknown", "example::keep"] {
+            fs::write(&config, serde_json::to_vec(&inventory)?)?;
+            let result = validate()?;
+            assert_eq!(result.status.code(), Some(1));
+            let error = String::from_utf8(result.stderr)?;
+            assert!(
+                error.contains(config.to_str().unwrap()) && error.contains(expected),
+                "{error}"
+            );
+            inventory["properties"] = json!([]);
+        }
     }
     Ok(())
 }
@@ -92,4 +123,53 @@ fn cli_codes() {
     assert_eq!(code(&["--help"]), 0);
     assert_eq!(code(&["model", "missing", "--force"]), 2);
     assert_eq!(code(&["ledger", "missing"]), 1);
+    assert_eq!(code(&["compare", "missing", "--json"]), 2);
+    assert_eq!(code(&["compare", "missing", "HEAD", "--other"]), 2);
+    assert_eq!(code(&["validate", "missing", "--write"]), 2);
+}
+
+#[test]
+fn comparison_formats() {
+    let base: Ledger = serde_json::from_str(BASELINE).unwrap();
+    let mut data: Value = serde_json::from_str(BASELINE).unwrap();
+    let parse = |v: &Value| serde_json::from_value::<Ledger>(v.clone()).unwrap();
+    assert_eq!(json!(base.differences(&base)), json!([]));
+    data["proof_sha256"] = json!("new-proof");
+    let source = parse(&data);
+    assert_eq!(
+        json!(base.differences(&source)),
+        json!([{
+            "property_id": null, "old": {"proof_sha256":"synthetic-proof"}, "new":{"proof_sha256":"new-proof"}
+        }])
+    );
+    assert!(base.changes(&source)[0].contains("new-proof"));
+
+    data["theorems"]["identity"]["statement"] = json!("True");
+    data["theorems"]["identity"]["axioms"] = json!(["propext"]);
+    data["inventory"]["properties"][0]["precondition"] = json!("Zero only");
+    data["inventory"]["properties"][0]["assumptions"] = json!(["unit"]);
+    data["inventory"]["assumptions"]["unit"] = json!("Bytes");
+    let changed = parse(&data);
+    let report = json!(source.differences(&changed));
+    assert_eq!(report[0]["old"]["property"]["precondition"], "All bytes");
+    assert_eq!(report[0]["new"]["theorem"]["statement"], "True");
+    assert_eq!(report[1]["new"]["assumptions"]["unit"], "Bytes");
+    let text = source.changes(&changed).join("\n");
+    for value in [
+        "identity",
+        "All bytes",
+        "Zero only",
+        "True",
+        "propext",
+        "unit",
+        "Bytes",
+    ] {
+        assert!(text.contains(value), "{text}");
+    }
+    data["inventory"]["properties"] = json!([]);
+    let empty = parse(&data);
+    assert!(json!(empty.differences(&changed))[0]["old"].is_null());
+    assert!(json!(changed.differences(&empty))[0]["new"].is_null());
+    assert!(empty.changes(&changed)[0].starts_with("added identity"));
+    assert!(changed.changes(&empty)[0].starts_with("removed identity"));
 }

@@ -8,6 +8,7 @@ pub use pipeline::Project;
 
 use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Consumer-authored scope and obligations. See the [configuration guide](crate#configuration).
@@ -152,32 +153,114 @@ impl Ledger {
 
     /// Report conservative differences against this baseline, without granting consent.
     pub fn changes(&self, head: &Self) -> Vec<String> {
-        let mut out = vec![];
+        self.differences(head)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    }
+
+    fn evidence(&self, p: &Property) -> Value {
+        json!({
+            "property": p,
+            "definition": self.definitions.get(&p.id),
+            "theorem": self.theorems.get(&p.id),
+        })
+    }
+
+    /// Compare this baseline to a new ledger, retaining both sides for review.
+    pub fn differences(&self, head: &Self) -> Vec<Difference> {
+        let mut out = Vec::new();
+        let mut current: BTreeMap<_, _> = head
+            .inventory
+            .properties
+            .iter()
+            .map(|p| (&p.id, p))
+            .collect();
         for p in &self.inventory.properties {
-            match head.inventory.properties.iter().find(|q| q.id == p.id) {
-                None => out.push(format!("removed {}", p.id)),
-                Some(q)
-                    if p != q
-                        || self.theorems.get(&p.id) != head.theorems.get(&p.id)
-                        || self.definitions.get(&p.id) != head.definitions.get(&p.id) =>
-                {
-                    out.push(format!("changed guarantee {}", p.id))
-                }
-                _ => (),
+            let old = self.evidence(p);
+            let new = current
+                .remove(&p.id)
+                .map_or(Value::Null, |q| head.evidence(q));
+            if old != new {
+                out.push(Difference {
+                    property_id: Some(p.id.clone()),
+                    old,
+                    new,
+                });
             }
         }
-        if self.inventory.assumptions != head.inventory.assumptions {
-            out.push("assumption register changed".into());
+        for (id, p) in current {
+            out.push(Difference {
+                property_id: Some(id.clone()),
+                old: Value::Null,
+                new: head.evidence(p),
+            });
         }
-        if self.proof_sha256 != head.proof_sha256 {
-            out.push("proof source changed".into());
-        }
-        if self.model_sha256 != head.model_sha256 {
-            out.push("generated model changed".into());
-        }
-        if self.inventory != head.inventory {
-            out.push("inventory changed".into());
+
+        let mut old = self.metadata();
+        let mut new = head.metadata();
+        old.retain(|key, value| new.get(key) != Some(value));
+        new.retain(|key, _| old.contains_key(key));
+        if old != new {
+            out.push(Difference {
+                property_id: None,
+                old: Value::Object(old),
+                new: Value::Object(new),
+            });
         }
         out
+    }
+
+    fn metadata(&self) -> serde_json::Map<String, Value> {
+        let Value::Object(mut data) = json!(self.inventory) else {
+            unreachable!("inventory serializes as an object")
+        };
+        // Keep reordering visible without repeating every property in the report.
+        let ids: Vec<_> = self.inventory.properties.iter().map(|p| &p.id).collect();
+        data.insert("properties".into(), json!(ids));
+        data.insert("proof_sha256".into(), json!(self.proof_sha256));
+        data.insert("model_sha256".into(), json!(self.model_sha256));
+        data
+    }
+}
+
+/// A property snapshot on each side, or the changed project fields for a global edit.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Difference {
+    /// Stable obligation ID, absent for project metadata and source digests.
+    pub property_id: Option<String>,
+    /// Baseline evidence, null for an addition.
+    pub old: Value,
+    /// Current evidence, null for a removal.
+    pub new: Value,
+}
+
+impl std::fmt::Display for Difference {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.property_id {
+            Some(id) if self.old.is_null() => write!(f, "added {id}")?,
+            Some(id) if self.new.is_null() => write!(f, "removed {id}")?,
+            Some(id) => write!(f, "changed guarantee {id}")?,
+            None => write!(f, "project changed")?,
+        }
+        fn fields(
+            f: &mut std::fmt::Formatter<'_>,
+            path: &str,
+            old: &Value,
+            new: &Value,
+        ) -> std::fmt::Result {
+            if old == new {
+                return Ok(());
+            }
+            if let (Value::Object(a), Value::Object(b)) = (old, new) {
+                for key in a.keys().chain(b.keys().filter(|k| !a.contains_key(*k))) {
+                    fields(f, &format!("{path}/{key}"), &old[key], &new[key])?;
+                }
+                Ok(())
+            } else {
+                write!(f, "\n  {path}\n    old: {old}\n    new: {new}")
+            }
+        }
+        fields(f, "", &self.old, &self.new)
     }
 }
