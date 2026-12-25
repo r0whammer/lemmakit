@@ -1,5 +1,10 @@
 name: Checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,6 +20,11 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - run: python3 tests/release.py
+      - name: Test the unpacked crate
+        run: |
+          cargo package --locked
+          cargo test --locked --manifest-path target/package/lemmakit-*/Cargo.toml
       - run: cargo doc --locked --no-deps
       - run: |
           cp -R docs/assets target/doc/
@@ -63,7 +73,10 @@ jobs:
   pages:
     name: Publish manual
     needs: [rust, proofs]
-    if: github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip pages]'))
     runs-on: ubuntu-24.04
     concurrency: pages
     permissions:
@@ -83,3 +96,75 @@ jobs:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         id: deploy
         if: steps.revision.outputs.head == github.sha
+
+  validate:
+    name: Validate release tag
+    if: >-
+      github.repository == 'r0whammer/lemmakit' && github.event_name == 'push' &&
+      github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') &&
+      github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tagged commit and release notes
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          python3 .github/release.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Require a protected publishing environment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/crates-io" |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
+  publish:
+    name: Publish to crates.io
+    needs: [validate, rust, proofs]
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.98.1 && rustup default 1.98.1
+      - name: Confirm the tag still points to the approved commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+      - name: Publish the approved revision
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          : "${CARGO_REGISTRY_TOKEN:?Missing crates-io environment secret}"
+          cargo publish --locked --registry crates-io
+
+  github-release:
+    name: Create GitHub Release
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Attach the published source package and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/release.py > "$RUNNER_TEMP/notes.md"
+          archive="lemmakit-${GITHUB_REF_NAME#v}.crate"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors \
+            "https://static.crates.io/crates/lemmakit/$archive" -o "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "LemmaKit $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$archive" "$archive.sha256"

@@ -3,9 +3,23 @@ name = "lemmakit"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Trace Rust rules to compiled Lean theorems"
+description = "Check Rust-to-Lean model freshness, audit compiled theorems, and track changes to proof guarantees"
 repository = "https://github.com/r0whammer/lemmakit"
-publish = false
+homepage = "https://r0whammer.github.io/lemmakit/"
+readme = "README.md"
+keywords = ["lean", "formal-verification", "aeneas", "proofs", "charon"]
+categories = ["development-tools", "command-line-utilities"]
+publish = ["crates-io"]
+include = [
+    "/src/**",
+    "/docs/index.md",
+    "/tests/contract.rs",
+    "/tests/fixtures/*.json",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/NOTICE.md",
+]
 
 [dependencies]
 anyhow = "1"

@@ -1,0 +1,32 @@
+{
+  "inventory": {
+    "manifest": "Cargo.toml",
+    "package": "example",
+    "lake": "proofs",
+    "module": "Example",
+    "model": "Example.Code",
+    "namespace": "Example",
+    "coverage": "complete",
+    "assumptions": {},
+    "properties": [
+      {
+        "id": "identity",
+        "production": "example::keep",
+        "precondition": "All bytes",
+        "assumptions": [],
+        "theorem": "Example.keep_eq"
+      }
+    ]
+  },
+  "proof_sha256": "synthetic-proof",
+  "model_sha256": "synthetic-model",
+  "definitions": {"identity": "Example.keep"},
+  "theorems": {
+    "identity": {
+      "name": "Example.keep_eq",
+      "statement": "∀ (n : U8), Example.keep n = ok n",
+      "axioms": [],
+      "generated": ["Example.keep"]
+    }
+  }
+}

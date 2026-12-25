@@ -50,7 +50,33 @@ The [worked example](#worked-example) shows the exact guarantee for `cap`.
 
 <img src="https://r0whammer.github.io/lemmakit/assets/curiosity.png" alt="Lemma looking up at a question mark formed by his tail" width="112" height="112" style="float:right; margin:0 0 1rem 1rem; border-radius:18%">
 
-For Rust work alone, install stable Rust with Cargo and run `cargo test --locked`.
+### Install the CLI
+
+For a [published release](https://github.com/r0whammer/lemmakit/releases),
+use stable Rust and Cargo to build the CLI from [crates.io](https://crates.io/crates/lemmakit).
+Before the first release, follow the [source instructions](#replay-from-source).
+
+```sh
+cargo install --locked lemmakit
+lemmakit --help
+```
+
+For reproducible CI, add `--version '=0.1.0'` to the install command when
+using that release. Cargo installs the executable. Proof commands also
+need Git, Charon, Aeneas, Lake and Lean on PATH in the consumer's environment.
+
+### Use the Rust library
+
+Run `cargo add lemmakit` in your Cargo project to use a published version.
+[Inventory::validate] and [Ledger::changes] work without proof tools.
+See the [library reference](#library-reference) for examples. Select a
+version on [docs.rs](https://docs.rs/lemmakit/) for release documentation.
+
+### Replay from source
+
+Clone the repository for the sample projects, locked Nix shell and Lake
+dependencies. For a specific release, check out its matching tag after
+cloning. Run `cargo test --locked` with stable Rust for the Rust tests alone.
 For replay use x86-64 Linux with Git and Nix with flakes enabled.
 On Windows, open Ubuntu under WSL2, install Nix inside Ubuntu and clone
 into the Linux home directory. Keep the checkout on the Linux filesystem
@@ -112,26 +138,39 @@ bound via maximum, with a different module, namespace and source path.
 [Ledger]. [Project::compare] loads the baseline from Git. For tooling that
 already has source symbols, use [Inventory::validate] directly.
 
+This example validates one obligation in memory without a proof toolchain.
+
 ```rust
-use lemmakit::{Inventory, Ledger};
+use lemmakit::Inventory;
 use std::collections::BTreeSet;
 
-let input = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/sample/lemma.json"));
+let input = r#"{
+    "manifest": "Cargo.toml", "package": "tiny-limit", "lake": "proofs",
+    "module": "Bounds", "model": "Bounds.Code", "namespace": "Bounds",
+    "coverage": "complete", "assumptions": {},
+    "properties": [{
+        "id": "counter.upper-limit", "production": "tiny_limit::cap",
+        "precondition": "All u8 inputs", "assumptions": [],
+        "theorem": "Bounds.cap_min"
+    }]
+}"#;
 let inventory: Inventory = serde_json::from_str(input)?;
 inventory.validate(&BTreeSet::from(["tiny_limit::cap".to_owned()]))?;
 assert_eq!(inventory.properties[0].id, "counter.upper-limit");
-let saved: Ledger = serde_json::from_str(include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"), "/sample/ledger.json"
-)))?;
-assert!(saved.changes(&saved).is_empty());
 # Ok::<(), anyhow::Error>(())
 ```
 
+To compare a saved ledger with a fresh audit, run this from the repository
+root in the proof shell.
+
 ```no_run
-use lemmakit::Project;
+use lemmakit::{Ledger, Project};
+let saved: Ledger = serde_json::from_str(&std::fs::read_to_string("sample/ledger.json")?)?;
 let project = Project::open("sample/lemma.json")?;
 project.doctor()?;
-println!("{}", project.audit()?.render()?);
+for change in saved.changes(&project.audit()?) {
+    println!("{change}");
+}
 # Ok::<(), anyhow::Error>(())
 ```
 
@@ -165,9 +204,9 @@ Example replacement for a theorem field under tracked coverage:
 
 Use simple ASCII Lean names. Set tool versions in the consumer's
 flake inputs and lock, `lean-toolchain` and Lake files. Executables resolve
-through PATH. The example pins Lean 4.35.0, Aeneas `74aabd52`,
-Charon `260ba2c8` and its Rust nightly of 2026-09-17. Other combinations
-require replay. [Project::doctor] checks availability, not binary identity.
+through PATH. See [compatibility](#compatibility) for the supported versions.
+Other combinations require replay. [Project::doctor] checks availability,
+not binary identity.
 
 ## CLI reference
 
@@ -258,6 +297,28 @@ GitHub Pages publishes the checked rustdoc artifact after both Rust and
 proof jobs pass on upstream `main`. Pull requests cannot deploy. To republish,
 run **Checks** manually on `main`. The deployment checks that the revision
 is still current. Keep the `github-pages` environment restricted to `main`.
+
+The [development manual](https://r0whammer.github.io/lemmakit/) can be
+ahead of crates.io. A merge to `main` or a manual run cannot publish a
+crate. A new stable version tag on a commit in `main` triggers release
+validation, the Rust tests and proof replay. After approval, the workflow
+publishes to crates.io and creates a GitHub Release with the changelog
+entry, source package and SHA-256 checksum. See the
+[maintainer guide](https://github.com/r0whammer/lemmakit/blob/main/CONTRIBUTING.md#releasing-lemmakit).
+
+## Compatibility
+
+During 0.x, patch releases preserve the public Rust API, CLI commands and
+exit codes, inventory schema and ledger format. Breaking changes to these
+interfaces require a new minor version and migration notes in the changelog.
+Fixes to validation can reject previously accepted inputs.
+
+For 0.1.0 the supported replay environment is x86-64 Linux (including
+Ubuntu on WSL2) with Lean and Mathlib 4.35.0, Aeneas `74aabd52`,
+Charon `260ba2c8` and Rust nightly `2026-09-17`. Use the matching repository
+revision for the full toolchain locks and samples. Pin the checker version
+and proof environment together in CI. A tool upgrade can change generated
+code or printed statements even when the ledger format stays the same.
 
 ## Upgrades
 

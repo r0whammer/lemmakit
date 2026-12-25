@@ -1,10 +1,11 @@
 <p align="center">
-  <a href="https://r0whammer.github.io/lemmakit/"><img src="docs/assets/inspector.png" width="160" height="160" alt="Lemma the lemur inspecting you through a magnifying glass"></a>
+  <a href="https://r0whammer.github.io/lemmakit/"><img src="https://r0whammer.github.io/lemmakit/assets/inspector.png" width="160" height="160" alt="Lemma the lemur inspecting you through a magnifying glass"></a>
 </p>
 
 # LemmaKit
 
-[![Documentation](https://img.shields.io/badge/docs-rustdoc-2563eb)](https://r0whammer.github.io/lemmakit/)
+[![Development manual](https://img.shields.io/badge/docs-main-2563eb)](https://r0whammer.github.io/lemmakit/)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-releases-24292f)](https://github.com/r0whammer/lemmakit/releases)
 
 LemmaKit is a Rust library and command-line tool for keeping Lean proofs
 in sync with the Rust functions they describe. It helps you answer two
@@ -26,12 +27,12 @@ proof. LemmaKit automates the checks that connect those steps across commits.
 - **Review.** Compare the recorded statements, assumptions and coverage
   with a Git revision, even after someone regenerates the ledger.
 
-For example, the [counter proof](sample/proofs/Bounds.lean) says that
-[`cap(n)`](sample/src/lib.rs) succeeds and returns exactly `min(n, 10)`.
+For example, the [counter proof](https://github.com/r0whammer/lemmakit/blob/main/sample/proofs/Bounds.lean) says that
+[`cap(n)`](https://github.com/r0whammer/lemmakit/blob/main/sample/src/lib.rs) succeeds and returns exactly `min(n, 10)`.
 A proof that `cap(n) = cap(n)` also passes Lean, but says nothing about the
 limit. LemmaKit flags that statement change against the original
-[ledger](sample/ledger.json). A reviewer decides whether the new claim is
-adequate. The [alternate workspace](sample/alternate/check.json) shows
+[ledger](https://github.com/r0whammer/lemmakit/blob/main/sample/ledger.json). A reviewer decides whether the new claim is
+adequate. The [alternate workspace](https://github.com/r0whammer/lemmakit/blob/main/sample/alternate/check.json) shows
 how to configure a different rule.
 
 ## Start here
@@ -40,9 +41,36 @@ how to configure a different rule.
 [Worked example](https://r0whammer.github.io/lemmakit/lemmakit/#worked-example) ·
 [Proof audit](https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics)
 
-With stable Rust, build the manual and run the offline proof-independent tests.
+LemmaKit is experimental. The Rust library can validate inventories and
+compare saved ledgers without Lean. Full proof replay also needs Charon,
+Aeneas, Lean and Lake. The [repository](https://github.com/r0whammer/lemmakit)
+contains a pinned Nix environment and two example projects.
+
+### Install a release
+
+Check [GitHub Releases](https://github.com/r0whammer/lemmakit/releases)
+for available versions. Until the first release, use the source instructions below.
+For a published version on [crates.io](https://crates.io/crates/lemmakit),
+install the CLI with stable Rust and Cargo.
 
 ```sh
+cargo install --locked lemmakit
+lemmakit --help
+```
+
+To use the library, run `cargo add lemmakit` in your Rust project.
+[docs.rs](https://docs.rs/lemmakit/) hosts the API and manual for published
+versions. The [development manual](https://r0whammer.github.io/lemmakit/)
+tracks checked changes on `main`.
+
+### Work from source and replay the examples
+
+Clone the repository for the proof tools and examples. To reproduce a
+release, check out its tag before building. Use stable Rust for the Rust tests.
+
+```sh
+git clone https://github.com/r0whammer/lemmakit.git
+cd lemmakit
 cargo test --locked
 cargo doc --locked --no-deps --open
 ```
@@ -62,12 +90,18 @@ lemmakit compare sample/lemma.json HEAD
 
 The [online manual](https://r0whammer.github.io/lemmakit/) covers regeneration, configuration, CI, upgrades
 and review. The static entry point is `target/doc/lemmakit/index.html`.
-Use a full Git commit SHA for reproducible installs. No registry publication
-is configured. Check name availability before any future publication.
+Pin a full Git commit SHA for source installs. See the
+[compatibility policy](https://r0whammer.github.io/lemmakit/lemmakit/#compatibility)
+before upgrading.
+
+Merges to `main` update the development manual after checks pass. A
+[release](https://github.com/r0whammer/lemmakit/blob/main/CONTRIBUTING.md#releasing-lemmakit)
+requires a new version tag, passing checks and approval. Release assets
+include the Cargo source package and its SHA-256 checksum.
 
 Coverage is limited to flat Rust rule libraries and explicitly configured
 Lean modules. A proof concerns translated behavior under stated conditions.
 Translators, build inputs and the adequacy of specifications require review.
 Differences require a separate independent decision.
 
-[Contributing](CONTRIBUTING.md) · [Agent guide](AGENTS.md) · [MIT](LICENSE) · [Attribution](NOTICE.md)
+[Contributing](https://github.com/r0whammer/lemmakit/blob/main/CONTRIBUTING.md) · [Agent guide](https://github.com/r0whammer/lemmakit/blob/main/AGENTS.md) · [Changelog](https://github.com/r0whammer/lemmakit/blob/main/CHANGELOG.md) · [MIT](https://github.com/r0whammer/lemmakit/blob/main/LICENSE) · [Attribution](https://github.com/r0whammer/lemmakit/blob/main/NOTICE.md)
