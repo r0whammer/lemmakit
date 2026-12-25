@@ -1,6 +1,8 @@
 # LemmaKit
 
-Trace a public Rust function to a theorem about its generated Lean model.
+LemmaKit is a Rust library and CLI for keeping Lean proofs in sync with
+the Rust rules they describe. It gives reviewers a record of which
+guarantees were checked and what changed since a trusted Git revision.
 
 **[GitHub repository](https://github.com/r0whammer/lemmakit)** ·
 [Quickstart](#quickstart) · [Worked example](#worked-example) · [Library API](Project)
@@ -8,6 +10,29 @@ Trace a public Rust function to a theorem about its generated Lean model.
 [Configuration](#configuration) · [CLI](#cli-reference) · [Extraction](#extraction) ·
 [Audit](#audit-semantics) · [Trust](#trust-boundaries) · [Review](#regression-review) ·
 [CI](#ci-recipes) · [Upgrades](#upgrades) · [Troubleshooting](#troubleshooting)
+
+## What LemmaKit adds
+
+Charon extracts Rust into LLBC, an intermediate representation. Aeneas
+translates LLBC into a Lean model. You specify the behavior you need and
+write the proof. Lean checks that the proof establishes the stated theorem.
+
+LemmaKit connects these steps with repeatable checks for a Cargo project.
+For example, if a teammate changes a Rust limit but leaves the Lean model
+untouched, the old theorem can still compile. [Project::model] regenerates
+the translation and detects the stale files before the proof build.
+
+If the teammate instead replaces the claim with `cap(n) = cap(n)`, Lean
+can check that proof too. [Project::audit] records the compiled statement,
+its generated references and its axiom dependencies. [Project::compare]
+flags the changed statement against the base ledger, even if the new
+ledger is fresh. Reviewers decide whether the claim is strong enough.
+
+Use [Inventory] to track every public function in a flat rule library,
+including preconditions, registered assumptions and any permitted gaps.
+The [worked example](#worked-example) shows the exact guarantee for `cap`.
+
+## Architecture
 
 ```text
  production Rust  ── Charon ──► LLBC ── Aeneas ──► Types + Funs

@@ -1,25 +1,40 @@
-<a href="https://r0whammer.github.io/lemmakit/"><img align="right" src="docs/assets/inspector.png" width="148" height="148" alt="Lemma the lemur inspecting you through a magnifying glass"></a>
+<p align="center">
+  <a href="https://r0whammer.github.io/lemmakit/"><img src="docs/assets/inspector.png" width="160" height="160" alt="Lemma the lemur inspecting you through a magnifying glass"></a>
+</p>
 
 # LemmaKit
 
 [![Documentation](https://img.shields.io/badge/docs-rustdoc-2563eb)](https://r0whammer.github.io/lemmakit/)
 
-Trace a Rust rule to a checked theorem about its generated Lean model.
-LemmaKit runs Charon and Aeneas, checks freshness, audits compiled Lean
-theorems and compares a generated JSON ledger against a Git base.
+LemmaKit is a Rust library and command-line tool for keeping Lean proofs
+in sync with the Rust functions they describe. It helps you answer two
+questions during code review. **Does the proof still apply to today's
+code? Did the guarantee change?**
 
-The [counter example](sample/src/lib.rs) caps a byte at ten. Its
-[proof](sample/proofs/Bounds.lean) establishes equality to the minimum
-of the input and ten. Inspect the [ledger](sample/ledger.json) or the
-[alternate Cargo workspace](sample/alternate/check.json).
+## Why use LemmaKit with Charon and Aeneas?
+
+Charon extracts Rust into an intermediate representation. Aeneas translates
+it into Lean. You write the specification and proof, and Lean checks the
+proof. LemmaKit automates the checks that connect those steps across commits.
+
+- **Freshness.** Regenerate the model and catch a Rust change that left the
+  checked-in Lean code behind.
+- **Coverage.** Track each public rule by a stable property ID, with its
+  assumptions and theorem or an explicitly documented gap.
+- **Proof audit.** Check that the compiled theorem mentions the expected
+  generated function and uses only the allowed axioms.
+- **Review.** Compare the recorded statements, assumptions and coverage
+  with a Git revision, even after someone regenerates the ledger.
+
+For example, the [counter proof](sample/proofs/Bounds.lean) says that
+[`cap(n)`](sample/src/lib.rs) succeeds and returns exactly `min(n, 10)`.
+A proof that `cap(n) = cap(n)` also passes Lean, but says nothing about the
+limit. LemmaKit flags that statement change against the original
+[ledger](sample/ledger.json). A reviewer decides whether the new claim is
+adequate. The [alternate workspace](sample/alternate/check.json) shows
+how to configure a different rule.
 
 ## Start here
-
-<p>
-  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#quickstart"><img src="docs/assets/curiosity.png" width="76" alt="Quickstart with Lemma"></a>
-  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#worked-example"><img src="docs/assets/mathematician.png" width="76" alt="Explore the worked example"></a>
-  <a href="https://r0whammer.github.io/lemmakit/lemmakit/#audit-semantics"><img src="docs/assets/proof-writer.png" width="76" alt="Understand the proof audit"></a>
-</p>
 
 [Quickstart](https://r0whammer.github.io/lemmakit/lemmakit/#quickstart) ·
 [Worked example](https://r0whammer.github.io/lemmakit/lemmakit/#worked-example) ·

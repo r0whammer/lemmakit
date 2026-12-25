@@ -32,9 +32,11 @@ for pose in ("inspector", "curiosity", "mathematician", "proof-writer"):
     name = pose + ".png"
     assert assets + name in page(home).images, name
     source = Path("docs/assets") / name
-    assert source.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), name
+    data = source.read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n"), name
+    assert data[25] == 6, f"{name} needs an RGBA PNG header"
     if (root.parent / "assets").exists():
-        assert (root.parent / "assets" / name).read_bytes() == source.read_bytes(), name
+        assert (root.parent / "assets" / name).read_bytes() == data, name
 assert {"quickstart", "configuration", "audit-semantics", "regression-review"} <= page(home).ids
 for path in root.glob("*.html"):
     for link in page(path).links:
