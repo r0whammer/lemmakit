@@ -1,5 +1,7 @@
 # LemmaKit
 
+[![Documentation](https://img.shields.io/badge/docs-rustdoc-2563eb)](https://r0whammer.github.io/lemmakit/)
+
 Trace a Rust rule to a checked theorem about its generated Lean model.
 LemmaKit runs Charon and Aeneas, checks freshness, audits compiled Lean
 theorems and compares a generated JSON ledger against a Git base.
@@ -31,7 +33,7 @@ lemmakit ledger sample/lemma.json
 lemmakit compare sample/lemma.json HEAD
 ```
 
-The [manual](docs/index.md) covers regeneration, configuration, CI, upgrades
+The [online manual](https://r0whammer.github.io/lemmakit/) covers regeneration, configuration, CI, upgrades
 and review. The static entry point is `target/doc/lemmakit/index.html`.
 Use a full Git commit SHA for reproducible installs. No registry publication
 is configured. Check name availability before any future publication.

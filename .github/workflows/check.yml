@@ -1,5 +1,5 @@
 name: Checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,14 @@ jobs:
       - run: cargo test --locked
       - run: cargo doc --locked --no-deps
       - run: python3 tests/links.py
+      - name: Prepare documentation landing page
+        if: github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          echo '<!doctype html><meta charset="utf-8"><title>LemmaKit</title><meta http-equiv="refresh" content="0; url=lemmakit/index.html"><a href="lemmakit/index.html">LemmaKit documentation</a>' > target/doc/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: target/doc
   proofs:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -50,3 +58,26 @@ jobs:
             done
             python3 tests/proofs.py
           '
+  pages:
+    name: Publish manual
+    needs: [rust, proofs]
+    if: github.repository == 'r0whammer/lemmakit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    concurrency: pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Skip superseded revisions
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        id: deploy
+        if: steps.revision.outputs.head == github.sha

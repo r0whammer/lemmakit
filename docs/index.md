@@ -220,9 +220,10 @@ For proof jobs use the quickstart shell and cache step, then run
 Fetch history and pass the target branch's base SHA to
 `lemmakit compare sample/lemma.json "$BASE"` in a PR. A missing baseline fails.
 Run trusted checker code separately when a PR can edit the gate itself.
-The manual Pages workflow builds only on upstream main. Configure GitHub
-Pages for Actions and restrict the github-pages environment to protected main
-before dispatching it.
+GitHub Pages publishes the checked rustdoc artifact after both Rust and
+proof jobs pass on upstream `main`. Pull requests cannot deploy. To republish,
+run **Checks** manually on `main`. The deployment checks that the revision
+is still current. Keep the `github-pages` environment restricted to `main`.
 
 ## Upgrades
 
